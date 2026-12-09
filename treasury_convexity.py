@@ -1,12 +1,3 @@
-#U.S. Treasury Bond | 4.625% | Maturity: November 15, 2055
-# CUSIP: 912810UP1
-# Issuer: U.S. Department of the Treasury
-# Original term: 30 years
-# Original issue date: November 17, 2025
-# Coupon dates: May 15 and November 15 each year
-# Coupon payment: $2.3125 every six months per $100 of face value
-# Final payment: $102.3125 per $100 of face value
-
 def bond_price(annual_yield):
     face_value = 100
     annual_coupon_rate = 0.04625
@@ -91,7 +82,39 @@ for shock_bp in shocks_bp:
     duration_errors.append(duration_error)
     adjusted_errors.append(adjusted_error)
 
+def find_error_crossing(direction, convexity_value):
+    low, high = 0.0, 200.0
+
+    for _ in range(30):
+        midpoint = (low + high) / 2
+        delta_y = direction * midpoint / 10_000
+
+        exact_price = bond_price(starting_yield + delta_y)
+        estimate = starting_price * (
+            1 - modified_duration * delta_y
+            + 0.5 * convexity_value * delta_y**2
+        )
+
+        # Keep the half of the interval containing the $1 crossing.
+        if abs(exact_price - estimate) < 1:
+            low = midpoint
+        else:
+            high = midpoint
+
+    return direction * (low + high) / 2
+
 import matplotlib.pyplot as plt
+print("\nYield changes at $1 of pricing error per $100 face value")
+for label, convexity_value in [
+    ("Duration only", 0.0),
+    ("Duration + convexity", convexity),
+]:
+    fall = find_error_crossing(-1, convexity_value)
+    rise = find_error_crossing(1, convexity_value)
+    print(f"{label}: {fall:+.2f} bp / {rise:+.2f} bp")
+    plt.scatter([fall, rise], [1, 1], zorder=3)
+
+#GRAPH
 
 plt.plot(shocks_bp, duration_errors, label="Duration only")
 plt.plot(shocks_bp, adjusted_errors, label="Duration + convexity")
@@ -101,6 +124,9 @@ plt.ylabel("Absolute pricing error ($ per $100 face value)")
 plt.title("Pricing error for the 4.625% U.S. Treasury due 2055")
 plt.legend()
 plt.tight_layout()
+plt.savefig("pricing-error.png", dpi=200, bbox_inches="tight")
 plt.show()
+
+
 
 
